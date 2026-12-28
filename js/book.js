@@ -1,3 +1,37 @@
+// 하루 동안 저장해 둔 데이터가 있으면 쓰고, 없으면 새로 요청
+async function fetchWithCache(cacheKey, url) {
+    const ONE_DAY = 24 * 60 * 60 * 1000;
+    let saved = null;
+
+    try {
+        saved = JSON.parse(localStorage.getItem(cacheKey));
+    } catch (error) {
+        console.warn('저장된 데이터를 읽지 못했습니다:', error);
+    }
+
+    if (saved && Date.now() - saved.time < ONE_DAY) {
+        return saved.data;
+    }
+
+    const response = await fetch(url);
+
+    if (!response.ok) {
+        // 한도 초과 등으로 실패하면 하루가 지난 데이터라도 사용
+        if (saved) return saved.data;
+        throw new Error(`HTTP 오류: ${response.status}`);
+    }
+
+    const data = await response.json();
+
+    try {
+        localStorage.setItem(cacheKey, JSON.stringify({ time: Date.now(), data }));
+    } catch (error) {
+        console.warn('데이터를 저장하지 못했습니다:', error);
+    }
+
+    return data;
+}
+
 async function fetchBooks(q) {
     const API_KEY = 'AIzaSyD5uewGfiSnT6JLD9ajd96sy-ce-G4vsFM';
 
@@ -10,13 +44,7 @@ async function fetchBooks(q) {
 
     const url = `https://www.googleapis.com/books/v1/volumes?${params}`;
 
-    const response = await fetch(url);
-
-    if (!response.ok) {
-        throw new Error(`HTTP 오류: ${response.status}`);
-    }
-
-    return response.json();
+    return fetchWithCache(`books:${q}`, url);
 }
 
 async function bookData() {
