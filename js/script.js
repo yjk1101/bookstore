@@ -379,23 +379,26 @@ function updateFontSize() {
     fontIncreaseBtn.disabled = (fontIndex === fontSizes.length - 1);
 }
 
-// 크게 버튼 클릭 시
-fontIncreaseBtn.addEventListener('click', function() {
-    if (fontIndex < fontSizes.length - 1) {
-        fontIndex++;
-        updateFontSize();
-    }
-});
+// 글자 크기 버튼이 있는 페이지에서만 실행
+if (fontIncreaseBtn && fontDecreaseBtn) {
+    // 크게 버튼 클릭 시
+    fontIncreaseBtn.addEventListener('click', function() {
+        if (fontIndex < fontSizes.length - 1) {
+            fontIndex++;
+            updateFontSize();
+        }
+    });
 
-// 작게 버튼 클릭 시
-fontDecreaseBtn.addEventListener('click', function() {
-    if (fontIndex > 0) {
-        fontIndex--;
-        updateFontSize();
-    }
-});
+    // 작게 버튼 클릭 시
+    fontDecreaseBtn.addEventListener('click', function() {
+        if (fontIndex > 0) {
+            fontIndex--;
+            updateFontSize();
+        }
+    });
 
-updateFontSize();
+    updateFontSize();
+}
 
 
 
