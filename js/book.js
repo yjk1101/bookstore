@@ -1,18 +1,23 @@
-async function fetchBooks(query) {
-    const REST_API_KEY = '7da520800b5f57deee3be3704a6408a8';
-    const params = new URLSearchParams({
-        target: "title",
-        query,
-        size: 30
-    });
-    const url = `https://dapi.kakao.com/v3/search/book?${params}`;
+async function fetchBooks(q) {
+    // const REST_API_KEY = '7da520800b5f57deee3be3704a6408a8';
+    // const params = new URLSearchParams({
+    //     target: "title",
+    //     query,
+    //     size: 30
+    // });
 
-    const response = await fetch(url, {
-        method: 'GET',
-        headers: {
-            Authorization: `KakaoAK ${REST_API_KEY}`
-        }
+    const API_KEY = 'AIzaSyD5uewGfiSnT6JLD9ajd96sy-ce-G4vsFM';
+
+    const params = new URLSearchParams({
+        q,
+        langRestrict: 'ko',
+        maxResults: '30',
+        key: API_KEY
     });
+
+    const url = `https://www.googleapis.com/books/v1/volumes?${params}`;
+
+    const response = await fetch(url);
 
     if (!response.ok) {
         throw new Error(`HTTP 오류: ${response.status}`);
@@ -25,24 +30,29 @@ async function bookData() {
     try {
         // query와 section ID를 매핑
         const queries = [
-            { query: "최신", sectionId: "section1" },
-            { query: "베스트", sectionId: "section2" },
-            { query: "바이브 코딩", sectionId: "section3" },
-            { query: "자기", sectionId: "section4" },
-            { query: "오디세이", sectionId: "section5" },
-            { query: "지금", sectionId: "section7" }
+            { q: "intitle:최신", sectionId: "section1" },
+            { q: "intitle:베스트", sectionId: "section2" },
+            { q: "intitle:바이브 코딩", sectionId: "section3" },
+            { q: "intitle:자기", sectionId: "section4" },
+            { q: "intitle:오디세이", sectionId: "section5" },
+            { q: "intitle:지금", sectionId: "section7" }
         ];
 
-        for (const { query, sectionId } of queries) {
-            const data = await fetchBooks(query);
+        for (const { q, sectionId } of queries) {
+            const data = await fetchBooks(q);
             const section = document.querySelector(`#${sectionId}`);
             const boxElements = section.querySelectorAll(".swiper-slide");
 
-            //썸네일이 빈 문자열인것은 제외
-            const origin = data.documents;
-            let originFilter = origin.filter((val)=>{
-                return val.thumbnail != '' && val.contents !='' && val.title !='' && val.authors !='';
-            })
+            // 구글 응답을 화면에서 쓰는 형식으로 변환
+            const origin = (data.items ?? []).map(({ volumeInfo: v }) => ({
+                title: v.title ?? '',
+                authors: v.authors?.join(', ') ?? '저자 미상',
+                contents: v.description ?? v.title ?? '',
+                thumbnail: (v.imageLinks?.thumbnail ?? '').replace('http://', 'https://')
+            }));
+
+            // 썸네일이나 제목이 없는 것은 제외
+            const originFilter = origin.filter((val) => val.thumbnail && val.title);
             
             if (sectionId === "section2") {
                 boxElements.forEach((box, i) => {

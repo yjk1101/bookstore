@@ -184,6 +184,14 @@ body {
     border: 1px solid #aaa;
     display: block;
     overflow: hidden;
+    aspect-ratio: 2 / 3;
+}
+
+.book_img > img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
 }
 
 .book_tit {

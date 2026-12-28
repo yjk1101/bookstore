@@ -1,23 +1,38 @@
-async function fetchBooks(query, target = "title", size = 10) {
-    const REST_API_KEY = '7da520800b5f57deee3be3704a6408a8';
+const API_KEY = 'AIzaSyD5uewGfiSnT6JLD9ajd96sy-ce-G4vsFM';
 
+// 검색어로 책 목록 조회
+async function fetchBooks(q) {
     const params = new URLSearchParams({
-        target,
-        query,
-        size
+        q,
+        langRestrict: 'ko',
+        maxResults: '30',
+        key: API_KEY
     });
-    
-    const url = `https://dapi.kakao.com/v3/search/book?${params}`;
 
-    const response = await fetch(url, {
-        method: 'GET',
-        headers: {
-            Authorization: `KakaoAK ${REST_API_KEY}`
-        }
-    });
+    const url = `https://www.googleapis.com/books/v1/volumes?${params}`;
+
+    const response = await fetch(url);
 
     if (!response.ok) {
-        throw new Error(`HTTP 오류! 상태 코드: ${response.status}`);
+        throw new Error(`HTTP 오류: ${response.status}`);
+    }
+
+    return response.json();
+}
+
+// 도서 ID로 책 한 권 조회
+async function fetchBookById(id) {
+    const params = new URLSearchParams({
+        country: 'KR',
+        key: API_KEY
+    });
+
+    const url = `https://www.googleapis.com/books/v1/volumes/${id}?${params}`;
+
+    const response = await fetch(url);
+
+    if (!response.ok) {
+        throw new Error(`HTTP 오류: ${response.status}`);
     }
 
     return response.json();
@@ -25,7 +40,8 @@ async function fetchBooks(query, target = "title", size = 10) {
 
 async function bookData2() {
     try {
-        const data = await fetchBooks("그랬다고 적었다", "title");
+        // 김애란 - 안녕이라 그랬어
+        const data = await fetchBookById("VG9zEQAAQBAJ");
 
         // 요소 선택
         const subBookTitle = document.querySelector(".sub_book_tit");
@@ -39,16 +55,21 @@ async function bookData2() {
 
 
         // 데이터에서 필요한 값 추출
-        const book = data.documents[0];
-        const { title, thumbnail, authors, price, publisher, sale_price } = book;
+        const { volumeInfo: v, saleInfo } = data;
+        const title = v.title ?? '';
+        const authors = v.authors?.join(', ') ?? '저자 미상';
+        const publisher = v.publisher ?? '정보 없음';
+        const thumbnail = (v.imageLinks?.thumbnail ?? '').replace('http://', 'https://');
+        const price = saleInfo?.listPrice?.amount;
+        const sale_price = saleInfo?.retailPrice?.amount;
 
         // 요소 생성 및 추가
         subBookImg.innerHTML = `<img src="${thumbnail}" alt="${title}">`
         subBookTitle.textContent += title;
         subBookauthor.textContent += authors;
         subBookpubliser.textContent += publisher;
-        oriPrice.textContent += Number(price).toLocaleString() +'원';
-        salePrice.textContent += Number(sale_price).toLocaleString() +'원';
+        oriPrice.textContent += price ? Number(price).toLocaleString() + '원' : '정보 없음';
+        salePrice.textContent += sale_price ? Number(sale_price).toLocaleString() + '원' : '정보 없음';
 
         subBookName.textContent += title;
         subAuthorName.textContent += authors;
@@ -79,24 +100,29 @@ document.addEventListener("DOMContentLoaded", async function () {
     loadTextFile("./sub_txt/txt3.txt", "book_author_intro");
 });
 
-async function bookData3() {
+async function bookData3(onLoaded) {
     try {
         const queries = [
-            { query: "김애란", sectionId: "book_slide1", target: "authors" },
-            { query: "이", sectionId: "book_slide2", target: "authors" },
-            { query: "에세이", sectionId: "book_slide3", target: "title" },
-            { query: "에세이", sectionId: "ranking", target: "title" },
+            { q: "inauthor:김애란", sectionId: "book_slide1" },
+            { q: "inauthor:이", sectionId: "book_slide2" },
+            { q: "intitle:한국소설", sectionId: "book_slide3" },
+            { q: "intitle:한국소설", sectionId: "ranking" },
         ];
 
-        for (const { query, sectionId, target } of queries) {
-            const data = await fetchBooks(query, target, 15);
+        for (const { q, sectionId } of queries) {
+            const data = await fetchBooks(q);
             const section = document.querySelector(`#${sectionId}`);
             if (!section) continue;
 
-            const origin = data.documents;
-            let originFilter = origin.filter((val) => {
-                return val.thumbnail != '' && val.contents != '' && val.title != '' && val.authors != '';
-            });
+            // 구글 응답을 화면에서 쓰는 형식으로 변환
+            const origin = (data.items ?? []).map(({ volumeInfo: v }) => ({
+                title: v.title ?? '',
+                authors: v.authors?.join(', ') ?? '저자 미상',
+                thumbnail: (v.imageLinks?.thumbnail ?? '').replace('http://', 'https://')
+            }));
+
+            // 썸네일이나 제목이 없는 것은 제외
+            const originFilter = origin.filter((val) => val.thumbnail && val.title);
 
             if (sectionId === "ranking") {
                 const rankingList = section.querySelector(".ranking_list");
@@ -105,6 +131,8 @@ async function bookData3() {
                 rankingList.innerHTML = '';
                 for (let j = 0; j < 10; j++) {
                     const doc = originFilter[j];
+                    if (!doc) break;
+
                     const li = document.createElement('li');
 
                     li.innerHTML = `
@@ -129,6 +157,8 @@ async function bookData3() {
                     `;
                 });
             }
+
+            onLoaded();
         }
     } catch (error) {
         console.error('에러 발생:', error);
@@ -200,14 +230,17 @@ function waitForImagesLoaded(container) {
 }
 
 // 텝 높이 처리
-async function initTabAuto() {
+function initTabAuto() {
     const tabAutos = document.querySelectorAll('.tab_auto');
+    const updateHeights = [];
 
     for (const section of tabAutos) {
         const tabMenu = section.querySelectorAll('.tab_menu li');
         const tabContent = section.querySelectorAll('.tabcontent');
 
         if (tabContent.length === 0) continue;
+
+        let currentIndex = 0;
 
         // 첫 번째 콘텐츠만 표시
         tabContent.forEach((tc, j) => {
@@ -226,6 +259,9 @@ async function initTabAuto() {
             // 이미지 로드 대기
             await waitForImagesLoaded(activeContent);
 
+            // 기다리는 동안 다른 탭으로 바뀌었으면 중단
+            if (index !== currentIndex) return;
+
             // 이미지 로드 후 리뷰 높이 다시 계산
             initReviewMore(activeContent);
 
@@ -234,13 +270,11 @@ async function initTabAuto() {
             section.style.height = (contentHeight + 60) + 'px';
         }
 
-        // 초기 높이
-        await setTabHeight(0);
-
         // 탭 클릭
         tabMenu.forEach((tm, i) => {
             tm.addEventListener('click', async e => {
                 e.preventDefault();
+                currentIndex = i;
 
                 // active
                 tabMenu.forEach(item => {
@@ -263,13 +297,21 @@ async function initTabAuto() {
                 await setTabHeight(i);
             });
         });
+
+        // 초기 높이
+        setTabHeight(0);
+        updateHeights.push(() => setTabHeight(currentIndex));
     }
+
+    // 현재 열린 탭의 높이를 다시 계산하는 함수
+    return () => updateHeights.forEach((update) => update());
 }
 
 async function init() {
-    await bookData3();
+    // 책 데이터를 기다리지 않고 탭을 먼저 동작시킴
+    const updateTabHeights = initTabAuto();
 
-    // 내부에서 이미지 로드 완료 후 높이 계산
-    await initTabAuto();
+    // 책 목록이 들어올 때마다 탭 높이 다시 계산
+    await bookData3(updateTabHeights);
 }
 init();
