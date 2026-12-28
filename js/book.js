@@ -1,11 +1,4 @@
 async function fetchBooks(q) {
-    // const REST_API_KEY = '7da520800b5f57deee3be3704a6408a8';
-    // const params = new URLSearchParams({
-    //     target: "title",
-    //     query,
-    //     size: 30
-    // });
-
     const API_KEY = 'AIzaSyD5uewGfiSnT6JLD9ajd96sy-ce-G4vsFM';
 
     const params = new URLSearchParams({
