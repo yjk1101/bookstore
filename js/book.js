@@ -33,8 +33,6 @@ async function fetchWithCache(cacheKey, url) {
 }
 
 async function fetchBooks(q) {
-    const API_KEY = 'AIzaSyD5uewGfiSnT6JLD9ajd96sy-ce-G4vsFM';
-
     const params = new URLSearchParams({
         q,
         langRestrict: 'ko',

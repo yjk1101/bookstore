@@ -1,5 +1,3 @@
-const API_KEY = 'AIzaSyD5uewGfiSnT6JLD9ajd96sy-ce-G4vsFM';
-
 // 하루 동안 저장해 둔 데이터가 있으면 쓰고, 없으면 새로 요청
 async function fetchWithCache(cacheKey, url) {
     const ONE_DAY = 24 * 60 * 60 * 1000;
